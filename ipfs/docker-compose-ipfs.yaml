@@ -1,0 +1,128 @@
+version: "3.9"
+
+# BBG677 Phase 2 — Private IPFS Swarm
+# 3 Kubo nodes isolated from the public internet via shared swarm.key
+# Network: bbg677_network (external — created by Phase 1 network.sh)
+# NOTE: chmod +x scripts/*.sh before first run
+
+services:
+
+  # ─────────────────────────────────────────────
+  # IPFS Node 0  (primary / seed node)
+  # ─────────────────────────────────────────────
+  ipfs0:
+    image: ipfs/kubo:${KUBO_VERSION:-v0.27.0}
+    container_name: ipfs0
+    environment:
+      - LIBP2P_FORCE_PNET=1
+    volumes:
+      - ipfs0_data:/data/ipfs
+      - ./swarm.key:/data/ipfs/swarm.key:ro
+      - ./scripts/ipfs-start.sh:/usr/local/bin/ipfs-start.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/ipfs-start.sh"]
+    ports:
+      - "127.0.0.1:${IPFS0_GATEWAY_PORT:-8080}:8080"
+      - "127.0.0.1:${IPFS0_API_PORT:-5001}:5001"
+      - "0.0.0.0:${IPFS0_SWARM_PORT:-4001}:4001"
+    healthcheck:
+      test: ["CMD", "ipfs", "id"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - bbg677_network
+
+  # ─────────────────────────────────────────────
+  # IPFS Node 1
+  # ─────────────────────────────────────────────
+  ipfs1:
+    image: ipfs/kubo:${KUBO_VERSION:-v0.27.0}
+    container_name: ipfs1
+    environment:
+      - LIBP2P_FORCE_PNET=1
+    volumes:
+      - ipfs1_data:/data/ipfs
+      - ./swarm.key:/data/ipfs/swarm.key:ro
+      - ./scripts/ipfs-start.sh:/usr/local/bin/ipfs-start.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/ipfs-start.sh"]
+    ports:
+      - "127.0.0.1:${IPFS1_GATEWAY_PORT:-8180}:8080"
+      - "127.0.0.1:${IPFS1_API_PORT:-5101}:5001"
+      - "0.0.0.0:${IPFS1_SWARM_PORT:-4101}:4001"
+    healthcheck:
+      test: ["CMD", "ipfs", "id"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - bbg677_network
+
+  # ─────────────────────────────────────────────
+  # IPFS Node 2
+  # ─────────────────────────────────────────────
+  ipfs2:
+    image: ipfs/kubo:${KUBO_VERSION:-v0.27.0}
+    container_name: ipfs2
+    environment:
+      - LIBP2P_FORCE_PNET=1
+    volumes:
+      - ipfs2_data:/data/ipfs
+      - ./swarm.key:/data/ipfs/swarm.key:ro
+      - ./scripts/ipfs-start.sh:/usr/local/bin/ipfs-start.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/ipfs-start.sh"]
+    ports:
+      - "127.0.0.1:${IPFS2_GATEWAY_PORT:-8280}:8080"
+      - "127.0.0.1:${IPFS2_API_PORT:-5201}:5001"
+      - "0.0.0.0:${IPFS2_SWARM_PORT:-4201}:4001"
+    healthcheck:
+      test: ["CMD", "ipfs", "id"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - bbg677_network
+
+  # ─────────────────────────────────────────────
+  # Health Server  (Node.js Express — /health endpoints)
+  # ─────────────────────────────────────────────
+  health-server:
+    build: ./api
+    container_name: bbg677_ipfs_health
+    ports:
+      - "0.0.0.0:${HEALTH_SERVER_PORT:-3100}:3100"
+    environment:
+      - PORT=3100
+      - IPFS0_URL=http://ipfs0:5001
+      - IPFS1_URL=http://ipfs1:5001
+      - IPFS2_URL=http://ipfs2:5001
+    depends_on:
+      ipfs0:
+        condition: service_healthy
+      ipfs1:
+        condition: service_healthy
+      ipfs2:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - bbg677_network
+
+# ─────────────────────────────────────────────
+# Named volumes — one per node
+# ─────────────────────────────────────────────
+volumes:
+  ipfs0_data:
+  ipfs1_data:
+  ipfs2_data:
+
+# ─────────────────────────────────────────────
+# External network created by Phase 1 network.sh
+# ─────────────────────────────────────────────
+networks:
+  bbg677_network:
+    external: true

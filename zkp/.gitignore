@@ -1,0 +1,16 @@
+# Build artifacts (large, regenerable)
+build/
+node_modules/
+
+# Powers of Tau files (very large)
+*.ptau
+
+# zkey files (large)
+*.zkey
+
+# Witness files
+*.wtns
+
+# Keep: verification keys (small, needed for chaincode)
+!keys/
+keys/*.json

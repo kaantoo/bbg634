@@ -1,0 +1,39 @@
+# Gizli anahtar ve sertifika dosyaları
+hsm/hsm.env
+backend/backend.env
+ipfs/swarm.key
+network/organizations/
+organizations/
+
+# Derleme ve bağımlılık dizinleri
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+zkp/node_modules/
+hsm/api/node_modules/
+ipfs/api/node_modules/
+chaincode/fileregistry/vendor/
+frontend/dist/
+frontend/.vite/
+
+# ZKP artifact'ları
+zkp/build/
+zkp/*.ptau
+zkp/*.zkey
+zkp/*.wtns
+
+# Çalışma zamanı verileri
+backend/key-store/
+backend/wallet/
+backend/logs/
+hsm/logs/
+ipfs/logs/
+network/channel-artifacts/
+*.tar.gz
+*.log
+logs/
+
+# IDE ve OS
+.vscode/settings.json
+.DS_Store
+Thumbs.db

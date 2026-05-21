@@ -1,0 +1,709 @@
+openapi: 3.0.3
+info:
+  title: BBG677 Secure File API
+  version: 1.0.0
+  description: |
+    Hyperledger Fabric 2.5 defense PoC — classified document management API.
+
+    Supports four classification channels:
+    - ch-restricted   → classLevel 1 (HO / HIZMETE-OZEL)
+    - ch-confidential → classLevel 2 (OZEL)
+    - ch-secret       → classLevel 3 (GIZLI)
+    - ch-topsecret    → classLevel 4 (COK-GIZLI)
+
+    All protected endpoints require the **X-Identity** header containing a JSON
+    object with `mspId`, `userId`, and `clearance` fields.
+
+    Files are encrypted with AES-256-GCM using a DEK wrapped by HSM (SoftHSM2).
+    Encrypted content is stored on a private IPFS swarm.
+    File metadata and audit events are anchored on-chain via the `fileregistry`
+    chaincode running across all four channels.
+    Zero-knowledge proofs (Groth16 via snarkjs) certify clearance without
+    revealing the exact clearance level.
+
+servers:
+  - url: http://localhost:4000
+    description: Local development server
+  - url: http://bbg677_backend:4000
+    description: Docker network (internal)
+
+components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-Identity
+      description: |
+        JSON-encoded identity object. Example value:
+        `{"mspId":"Org1MSP","userId":"user1","clearance":"GIZLI"}`
+
+        In PoC mode the header is accepted as-is.
+        In production this is extracted from the mutual-TLS X.509 client
+        certificate and the Fabric CA clearance attribute.
+
+  schemas:
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          example: Insufficient clearance
+
+    EnrollRequest:
+      type: object
+      required:
+        - mspId
+        - enrollmentID
+        - enrollmentSecret
+        - clearance
+      properties:
+        mspId:
+          type: string
+          enum: [Org1MSP, Org2MSP, Org3MSP]
+          example: Org1MSP
+        enrollmentID:
+          type: string
+          example: alice
+        enrollmentSecret:
+          type: string
+          example: alicepw
+        clearance:
+          type: string
+          enum: [HO, OZEL, GIZLI, COKGIZLI]
+          example: GIZLI
+
+    EnrollResponse:
+      type: object
+      properties:
+        enrollmentID:
+          type: string
+          example: alice
+        mspId:
+          type: string
+          example: Org1MSP
+        clearance:
+          type: string
+          example: GIZLI
+        certificate:
+          type: string
+          description: PEM-encoded X.509 certificate
+        message:
+          type: string
+          example: Enrollment successful
+
+    LoginRequest:
+      type: object
+      required:
+        - mspId
+        - userId
+        - clearance
+      properties:
+        mspId:
+          type: string
+          enum: [Org1MSP, Org2MSP, Org3MSP]
+          example: Org1MSP
+        userId:
+          type: string
+          example: alice
+        clearance:
+          type: string
+          enum: [HO, OZEL, GIZLI, COKGIZLI]
+          example: GIZLI
+
+    LoginResponse:
+      type: object
+      properties:
+        userId:
+          type: string
+          example: alice
+        mspId:
+          type: string
+          example: Org1MSP
+        clearance:
+          type: string
+          example: GIZLI
+        clearanceLevel:
+          type: integer
+          minimum: 1
+          maximum: 4
+          example: 3
+        token:
+          type: string
+          description: Base64-encoded identity token (PoC only)
+
+    UploadResponse:
+      type: object
+      properties:
+        fileID:
+          type: string
+          format: uuid
+          example: 550e8400-e29b-41d4-a716-446655440000
+        cid:
+          type: string
+          description: IPFS CIDv1 of the encrypted content
+          example: bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi
+        sha256:
+          type: string
+          description: SHA-256 hex digest of the plaintext content
+          example: 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+        classLabel:
+          type: string
+          enum: [HIZMETE-OZEL, OZEL, GIZLI, COK-GIZLI]
+          example: GIZLI
+        classLevel:
+          type: integer
+          minimum: 1
+          maximum: 4
+          example: 3
+        ownerID:
+          type: string
+          example: alice
+        timestamp:
+          type: string
+          format: date-time
+        elapsedMs:
+          type: integer
+          description: Total processing time in milliseconds
+          example: 1240
+
+    GrantRequest:
+      type: object
+      required:
+        - granteeID
+        - expiresAt
+        - justification
+      properties:
+        granteeID:
+          type: string
+          example: bob
+        expiresAt:
+          type: string
+          format: date-time
+          example: "2026-12-31T23:59:59Z"
+        justification:
+          type: string
+          example: "Operational need — case #4421"
+
+    GrantResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        fileID:
+          type: string
+          format: uuid
+        granteeID:
+          type: string
+          example: bob
+        expiresAt:
+          type: string
+          format: date-time
+
+    RevokeRequest:
+      type: object
+      required:
+        - granteeID
+        - reason
+      properties:
+        granteeID:
+          type: string
+          example: bob
+        reason:
+          type: string
+          example: "Access period expired"
+
+    RevokeResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        fileID:
+          type: string
+          format: uuid
+        granteeID:
+          type: string
+          example: bob
+
+    VerifyResponse:
+      type: object
+      properties:
+        fileID:
+          type: string
+          format: uuid
+        providedHash:
+          type: string
+          description: The SHA-256 hash that was checked
+          example: 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+        integrityMatch:
+          type: boolean
+          description: true if provided hash matches on-chain record
+          example: true
+
+    AuditEntry:
+      type: object
+      properties:
+        txID:
+          type: string
+          description: Fabric transaction ID
+        timestamp:
+          type: string
+          format: date-time
+        accessorID:
+          type: string
+        action:
+          type: string
+          enum: [REGISTER, DOWNLOAD, GRANT, REVOKE, DENIED]
+        classLevel:
+          type: integer
+
+    AuditResponse:
+      type: object
+      properties:
+        fileId:
+          type: string
+          format: uuid
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+
+security:
+  - ApiKey: []
+
+paths:
+  /api/auth/enroll:
+    post:
+      tags:
+        - Authentication
+      summary: Enroll a new user identity with Fabric CA
+      description: |
+        Registers and enrolls a new user identity with the organization's
+        Fabric CA. The clearance attribute is embedded in the X.509 certificate.
+        Admin credentials are used internally to authorize the registration.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollRequest'
+            example:
+              mspId: Org1MSP
+              enrollmentID: alice
+              enrollmentSecret: alicepw
+              clearance: GIZLI
+      responses:
+        '201':
+          description: Enrollment successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollResponse'
+        '400':
+          description: Missing or invalid request fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: CA communication error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Authenticate and retrieve identity token
+      description: |
+        Validates the supplied identity and returns clearance information along
+        with a Base64-encoded identity token for use in the X-Identity header
+        on subsequent requests.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              mspId: Org1MSP
+              userId: alice
+              clearance: GIZLI
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Missing fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/files/upload:
+    post:
+      tags:
+        - Files
+      summary: Upload and register a classified file
+      description: |
+        Full upload pipeline:
+        1. Validate caller clearance against requested classLevel
+        2. Compute SHA-256 of plaintext
+        3. Generate + wrap DEK via HSM (SoftHSM2)
+        4. Encrypt file with AES-256-GCM
+        5. Upload encrypted bytes to private IPFS (CIDv1)
+        6. Generate Groth16 ZKP clearance proof
+        7. Call chaincode RegisterFile on the appropriate channel
+        8. Store wrappedDEK in local key-store indexed by fileID
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - classLevel
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: File to encrypt and register (max 500 MB)
+                classLevel:
+                  type: integer
+                  minimum: 1
+                  maximum: 4
+                  description: "Classification level: 1=HO, 2=OZEL, 3=GIZLI, 4=COKGIZLI"
+                  example: 3
+                ownerID:
+                  type: string
+                  description: Owner user ID (defaults to caller's userId)
+                  example: alice
+      responses:
+        '201':
+          description: File registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResponse'
+        '400':
+          description: Missing file or invalid classLevel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid X-Identity header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Caller clearance is below the requested classLevel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: HSM, IPFS, or chaincode error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/files/{id}/download:
+    get:
+      tags:
+        - Files
+      summary: Download and decrypt a classified file
+      description: |
+        Full download pipeline:
+        1. Load DEK entry (validates fileID exists)
+        2. Check caller clearance against file classLevel
+        3. Query chaincode for CID
+        4. Fetch encrypted bytes from private IPFS
+        5. Unwrap DEK via HSM (60-second window)
+        6. Decrypt with AES-256-GCM
+        7. Log access event on-chain
+        8. Stream plaintext to caller
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: File ID returned during upload
+          example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        '200':
+          description: Decrypted file content
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              example: attachment; filename="550e8400-e29b-41d4-a716-446655440000"
+            X-BBG677-ClassLevel:
+              schema:
+                type: integer
+              description: Classification level of the returned file
+            X-BBG677-ElapsedMs:
+              schema:
+                type: integer
+              description: Total processing time in milliseconds
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Missing or invalid X-Identity header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Insufficient clearance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: File ID not found in key-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: HSM, IPFS, or decryption error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/files/{id}/grant:
+    post:
+      tags:
+        - Files
+      summary: Grant access to a classified file
+      description: |
+        Calls the `GrantAccess` chaincode function on the file's channel,
+        creating an on-chain access grant for the specified grantee.
+        Only the file owner or an administrator can grant access.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: File ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantRequest'
+            example:
+              granteeID: bob
+              expiresAt: "2026-12-31T23:59:59Z"
+              justification: "Operational need — case #4421"
+      responses:
+        '200':
+          description: Access granted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrantResponse'
+        '400':
+          description: Missing required fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid X-Identity header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: File ID not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Chaincode error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/files/{id}/revoke:
+    post:
+      tags:
+        - Files
+      summary: Revoke access to a classified file
+      description: |
+        Calls the `RevokeAccess` chaincode function, invalidating a previously
+        granted access entry for the specified grantee.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: File ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeRequest'
+            example:
+              granteeID: bob
+              reason: "Access period expired"
+      responses:
+        '200':
+          description: Access revoked successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevokeResponse'
+        '400':
+          description: Missing required fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid X-Identity header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: File ID not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Chaincode error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/files/{id}/verify:
+    get:
+      tags:
+        - Files
+      summary: Verify file integrity against on-chain hash
+      description: |
+        Calls the `VerifyIntegrity` chaincode function to compare a supplied
+        SHA-256 hash against the hash recorded at upload time.
+        Returns whether the provided hash matches the on-chain record.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: File ID
+        - name: hash
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 hex digest to verify
+          example: 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+      responses:
+        '200':
+          description: Integrity check result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyResponse'
+        '400':
+          description: hash query parameter missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid X-Identity header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: File ID not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Chaincode error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/audit/{fileId}:
+    get:
+      tags:
+        - Audit
+      summary: Retrieve on-chain audit trail for a file
+      description: |
+        Queries the `QueryAuditTrail` chaincode function to return the complete
+        history of access events recorded for a given file, including REGISTER,
+        DOWNLOAD, GRANT, REVOKE, and DENIED events.
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: File ID
+          example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        '200':
+          description: Audit trail retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditResponse'
+        '401':
+          description: Missing or invalid X-Identity header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: File ID not found in key-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Chaincode error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'

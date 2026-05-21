@@ -1,0 +1,34 @@
+version: "3.9"
+
+# BBG677 Phase 5 — SoftHSM Key Management Service
+# FIPS 140-3 L2/L3 Simulation via SoftHSM2 + PKCS#11
+# Network: bbg677_network (external, from Phase 1)
+# NOTE: chmod +x scripts/*.sh before first run
+
+services:
+  hsm:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bbg677_hsm
+    ports:
+      - "0.0.0.0:3200:3200"
+    env_file:
+      - hsm.env          # PIN'ler bu dosyada — .gitignore'a ekli, repoya GİRMEZ
+    environment:
+      - SOFTHSM2_CONF=/etc/softhsm/softhsm2.conf
+      - PKCS11_LIB=/usr/lib/softhsm/libsofthsm2.so
+      - PORT=3200
+    volumes:
+      - hsm_tokens:/var/lib/softhsm/tokens
+      - ./scripts:/app/scripts:ro
+    restart: unless-stopped
+    networks:
+      - bbg677_network
+
+volumes:
+  hsm_tokens:
+
+networks:
+  bbg677_network:
+    external: true

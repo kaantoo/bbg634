@@ -1,0 +1,29 @@
+{
+  "name": "bbg677-zkp",
+  "version": "1.0.0",
+  "description": "BBG677 ZKP circuits — Groth16/BN254 via Circom 2.1 + snarkjs",
+  "type": "module",
+  "scripts": {
+    "compile": "bash scripts/compile.sh",
+    "setup": "bash scripts/setup.sh",
+    "prove:clearance": "bash scripts/prove.sh clearance_proof",
+    "prove:ownership": "bash scripts/prove.sh ownership_proof",
+    "prove:timestamp": "bash scripts/prove.sh timestamp_proof",
+    "verify:clearance": "bash scripts/verify.sh clearance_proof",
+    "verify:ownership": "bash scripts/verify.sh ownership_proof",
+    "verify:timestamp": "bash scripts/verify.sh timestamp_proof",
+    "export": "bash scripts/export_verifier.sh",
+    "test": "node --experimental-vm-modules node_modules/.bin/jest"
+  },
+  "dependencies": {
+    "snarkjs": "^0.7.3",
+    "circomlibjs": "^0.1.7"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "transform": {}
+  }
+}

@@ -1,0 +1,40 @@
+version: "3.9"
+services:
+  backend:
+    build: .
+    container_name: bbg677_backend
+    ports:
+      - "0.0.0.0:4000:4000"
+    env_file:
+      - backend.env        # Gizli değerler buradan — .gitignore'a ekli
+    environment:
+      - PORT=4000
+      - FABRIC_CHANNEL_RESTRICTED=ch-restricted
+      - FABRIC_CHANNEL_CONFIDENTIAL=ch-confidential
+      - FABRIC_CHANNEL_SECRET=ch-secret
+      - FABRIC_CHANNEL_TOPSECRET=ch-topsecret
+      - FABRIC_CHAINCODE=fileregistry
+      - FABRIC_ORG1_PEER=peer0.org1.bbg677.com:7051
+      - FABRIC_ORG2_PEER=peer0.org2.bbg677.com:8051
+      - FABRIC_ORG3_PEER=peer0.org3.bbg677.com:9051
+      - FABRIC_CA_ORG1=https://ca_org1:7055
+      - FABRIC_CA_ORG2=https://ca_org2:7056
+      - FABRIC_CA_ORG3=https://ca_org3:7057
+      - IPFS_API_URL=http://ipfs0:5001
+      - HSM_API_URL=http://bbg677_hsm:3200
+      - CRYPTO_BASE_PATH=/app/connection-profiles
+    volumes:
+      - backend_wallet:/app/wallet
+      - backend_keystore:/app/key-store
+      - ../../network/organizations:/app/organizations:ro
+    restart: unless-stopped
+    networks:
+      - bbg677_network
+
+volumes:
+  backend_wallet:
+  backend_keystore:
+
+networks:
+  bbg677_network:
+    external: true

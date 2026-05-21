@@ -1,0 +1,16 @@
+{
+  "name": "bbg677-ipfs-health",
+  "version": "1.0.0",
+  "description": "BBG677 Phase 2 — IPFS cluster health server",
+  "type": "module",
+  "main": "health-server.js",
+  "scripts": {
+    "start": "node health-server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

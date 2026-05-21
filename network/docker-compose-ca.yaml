@@ -1,0 +1,105 @@
+# docker-compose-ca.yaml — Fabric CA services for BBG677 network
+# 4 CA containers: OrdererOrg, Org1 (Ana Yuklenici), Org2 (Alt Yuklenici), Org3 (SSB)
+
+version: '3.7'
+
+networks:
+  bbg677_network:
+    name: bbg677_network
+    driver: bridge
+
+volumes:
+  ca_orderer_data:
+  ca_org1_data:
+  ca_org2_data:
+  ca_org3_data:
+
+services:
+
+  # ── Orderer Organisation CA ──────────────────────────────────────────
+  ca_orderer:
+    image: hyperledger/fabric-ca:1.5
+    container_name: ca_orderer
+    hostname: ca_orderer
+    environment:
+      - FABRIC_CA_HOME=/etc/hyperledger/fabric-ca-server
+      - FABRIC_CA_SERVER_CA_NAME=ca-orderer
+      - FABRIC_CA_SERVER_TLS_ENABLED=true
+      - FABRIC_CA_SERVER_PORT=7054
+      - FABRIC_CA_SERVER_OPERATIONS_LISTENADDRESS=0.0.0.0:17054
+    ports:
+      - "7054:7054"
+      - "17054:17054"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./organizations/fabric-ca/ordererOrg:/etc/hyperledger/fabric-ca-server
+      - ca_orderer_data:/etc/hyperledger/fabric-ca-server/data
+    networks:
+      - bbg677_network
+    restart: unless-stopped
+
+  # ── Org1 CA — Ana Yuklenici (Main Contractor) ────────────────────────
+  ca_org1:
+    image: hyperledger/fabric-ca:1.5
+    container_name: ca_org1
+    hostname: ca_org1
+    environment:
+      - FABRIC_CA_HOME=/etc/hyperledger/fabric-ca-server
+      - FABRIC_CA_SERVER_CA_NAME=ca-org1
+      - FABRIC_CA_SERVER_TLS_ENABLED=true
+      - FABRIC_CA_SERVER_PORT=7055
+      - FABRIC_CA_SERVER_OPERATIONS_LISTENADDRESS=0.0.0.0:17055
+    ports:
+      - "7055:7055"
+      - "17055:17055"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./organizations/fabric-ca/org1:/etc/hyperledger/fabric-ca-server
+      - ca_org1_data:/etc/hyperledger/fabric-ca-server/data
+    networks:
+      - bbg677_network
+    restart: unless-stopped
+
+  # ── Org2 CA — Alt Yuklenici (Sub-Contractor) ─────────────────────────
+  ca_org2:
+    image: hyperledger/fabric-ca:1.5
+    container_name: ca_org2
+    hostname: ca_org2
+    environment:
+      - FABRIC_CA_HOME=/etc/hyperledger/fabric-ca-server
+      - FABRIC_CA_SERVER_CA_NAME=ca-org2
+      - FABRIC_CA_SERVER_TLS_ENABLED=true
+      - FABRIC_CA_SERVER_PORT=7056
+      - FABRIC_CA_SERVER_OPERATIONS_LISTENADDRESS=0.0.0.0:17056
+    ports:
+      - "7056:7056"
+      - "17056:17056"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./organizations/fabric-ca/org2:/etc/hyperledger/fabric-ca-server
+      - ca_org2_data:/etc/hyperledger/fabric-ca-server/data
+    networks:
+      - bbg677_network
+    restart: unless-stopped
+
+  # ── Org3 CA — SSB (Savunma Sanayii Baskanligi) ───────────────────────
+  ca_org3:
+    image: hyperledger/fabric-ca:1.5
+    container_name: ca_org3
+    hostname: ca_org3
+    environment:
+      - FABRIC_CA_HOME=/etc/hyperledger/fabric-ca-server
+      - FABRIC_CA_SERVER_CA_NAME=ca-org3
+      - FABRIC_CA_SERVER_TLS_ENABLED=true
+      - FABRIC_CA_SERVER_PORT=7057
+      - FABRIC_CA_SERVER_OPERATIONS_LISTENADDRESS=0.0.0.0:17057
+    ports:
+      - "7057:7057"
+      - "17057:17057"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./organizations/fabric-ca/org3:/etc/hyperledger/fabric-ca-server
+      - ca_org3_data:/etc/hyperledger/fabric-ca-server/data
+    networks:
+      - bbg677_network
+    restart: unless-stopped

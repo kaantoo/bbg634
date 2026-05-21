@@ -1,0 +1,30 @@
+version: "3.9"
+
+# BBG677 — Tüm Sistem Docker Compose
+# Kullanım: docker compose up -d
+# NOT: Fabric ağı demo.sh ile başlatılır (binary bağımlılığı nedeniyle)
+
+include:
+  - ipfs/docker-compose-ipfs.yaml
+  - hsm/docker-compose-hsm.yaml
+  - backend/docker-compose-backend.yaml
+
+services:
+  # Frontend production build served by nginx
+  frontend:
+    image: nginx:1.25-alpine
+    container_name: bbg677_frontend
+    ports:
+      - "0.0.0.0:8888:80"
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - bbg677_network
+
+networks:
+  bbg677_network:
+    external: true

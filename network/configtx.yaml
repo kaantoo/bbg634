@@ -1,0 +1,331 @@
+# configtx.yaml — Hyperledger Fabric 2.5
+# BBG677 Defense Industry Secure File Transfer PoC
+# 3-Org permissioned network: Org1 (Ana Yuklenici), Org2 (Alt Yuklenici), Org3 (SSB)
+# 4 Channels: ch-restricted, ch-confidential, ch-secret, ch-topsecret
+
+---
+Organizations:
+
+  - &OrdererOrg
+    Name: OrdererOrg
+    ID: OrdererMSP
+    MSPDir: ../organizations/ordererOrganizations/bbg677.com/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('OrdererMSP.member')"
+      Writers:
+        Type: Signature
+        Rule: "OR('OrdererMSP.member')"
+      Admins:
+        Type: Signature
+        Rule: "OR('OrdererMSP.admin')"
+    OrdererEndpoints:
+      - orderer.bbg677.com:7050
+
+  - &Org1
+    Name: Org1MSP
+    ID: Org1MSP
+    MSPDir: ../organizations/peerOrganizations/org1.bbg677.com/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('Org1MSP.admin', 'Org1MSP.peer', 'Org1MSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('Org1MSP.admin', 'Org1MSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('Org1MSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('Org1MSP.peer')"
+    AnchorPeers:
+      - Host: peer0.org1.bbg677.com
+        Port: 7051
+
+  - &Org2
+    Name: Org2MSP
+    ID: Org2MSP
+    MSPDir: ../organizations/peerOrganizations/org2.bbg677.com/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('Org2MSP.admin', 'Org2MSP.peer', 'Org2MSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('Org2MSP.admin', 'Org2MSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('Org2MSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('Org2MSP.peer')"
+    AnchorPeers:
+      - Host: peer0.org2.bbg677.com
+        Port: 8051
+
+  - &Org3
+    Name: Org3MSP
+    ID: Org3MSP
+    MSPDir: ../organizations/peerOrganizations/org3.bbg677.com/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('Org3MSP.admin', 'Org3MSP.peer', 'Org3MSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('Org3MSP.admin', 'Org3MSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('Org3MSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('Org3MSP.peer')"
+    AnchorPeers:
+      - Host: peer0.org3.bbg677.com
+        Port: 9051
+
+Capabilities:
+  Channel: &ChannelCapabilities
+    V2_0: true
+  Orderer: &OrdererCapabilities
+    V2_0: true
+  Application: &ApplicationCapabilities
+    V2_5: true
+
+Application: &ApplicationDefaults
+  Organizations:
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    LifecycleEndorsement:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Endorsement"
+    Endorsement:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Endorsement"
+  Capabilities:
+    <<: *ApplicationCapabilities
+
+Orderer: &OrdererDefaults
+  OrdererType: etcdraft
+  Addresses:
+    - orderer.bbg677.com:7050
+  EtcdRaft:
+    Consenters:
+      - Host: orderer.bbg677.com
+        Port: 7050
+        ClientTLSCert: ../organizations/ordererOrganizations/bbg677.com/orderers/orderer.bbg677.com/tls/server.crt
+        ServerTLSCert: ../organizations/ordererOrganizations/bbg677.com/orderers/orderer.bbg677.com/tls/server.crt
+    Options:
+      TickInterval: 500ms
+      ElectionTick: 10
+      HeartbeatTick: 1
+      MaxInflightBlocks: 5
+      SnapshotIntervalSize: 16 MB
+  BatchTimeout: 2s
+  BatchSize:
+    MaxMessageCount: 10
+    AbsoluteMaxBytes: 99 MB
+    PreferredMaxBytes: 512 KB
+  Organizations:
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    BlockValidation:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+  Capabilities:
+    <<: *OrdererCapabilities
+
+Channel: &ChannelDefaults
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+  Capabilities:
+    <<: *ChannelCapabilities
+
+Profiles:
+
+  # ─────────────────────────────────────────────────────────────────────
+  # Genesis block profile used by the orderer system channel (bootstrap)
+  # ─────────────────────────────────────────────────────────────────────
+  OrdererGenesis:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations:
+        - *OrdererOrg
+      Capabilities: *OrdererCapabilities
+    Consortiums:
+      BBG677Consortium:
+        Organizations:
+          - *Org1
+          - *Org2
+          - *Org3
+
+  # ─────────────────────────────────────────────────────────────────────
+  # ch-restricted — Hizmete Ozel (HO=1)
+  # Only Org1 (Ana Yuklenici) participates.
+  # Writers: Org1MSP.member only.
+  # Endorsement: Org1MSP.peer only.
+  # ─────────────────────────────────────────────────────────────────────
+  RestrictedChannel:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations:
+        - *OrdererOrg
+      Capabilities: *OrdererCapabilities
+    Application:
+      <<: *ApplicationDefaults
+      Organizations:
+        - *Org1
+      Policies:
+        Readers:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin', 'Org1MSP.peer', 'Org1MSP.client')"
+        Writers:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin', 'Org1MSP.client')"
+        Admins:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin')"
+        LifecycleEndorsement:
+          Type: Signature
+          Rule: "OR('Org1MSP.peer')"
+        Endorsement:
+          Type: Signature
+          Rule: "OR('Org1MSP.peer')"
+      Capabilities: *ApplicationCapabilities
+
+  # ─────────────────────────────────────────────────────────────────────
+  # ch-confidential — Ozel (OZEL=2)
+  # Org1 AND Org2 participate.
+  # Writers: Org1MSP.member AND Org2MSP.member.
+  # Endorsement: Org1MSP.peer AND Org2MSP.peer.
+  # ─────────────────────────────────────────────────────────────────────
+  ConfidentialChannel:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations:
+        - *OrdererOrg
+      Capabilities: *OrdererCapabilities
+    Application:
+      <<: *ApplicationDefaults
+      Organizations:
+        - *Org1
+        - *Org2
+      Policies:
+        Readers:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin', 'Org1MSP.peer', 'Org1MSP.client', 'Org2MSP.admin', 'Org2MSP.peer', 'Org2MSP.client')"
+        Writers:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin', 'Org1MSP.client', 'Org2MSP.admin', 'Org2MSP.client')"
+        Admins:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin', 'Org2MSP.admin')"
+        LifecycleEndorsement:
+          Type: Signature
+          Rule: "OR('Org1MSP.peer', 'Org2MSP.peer')"
+        Endorsement:
+          Type: Signature
+          Rule: "OR('Org1MSP.peer', 'Org2MSP.peer')"
+      Capabilities: *ApplicationCapabilities
+
+  # ─────────────────────────────────────────────────────────────────────
+  # ch-secret — Gizli (GIZLI=3)
+  # Org1, Org2, AND Org3 participate.
+  # Writers: AND(Org1MSP.member, Org2MSP.member, Org3MSP.member).
+  # Endorsement: all 3 peer orgs.
+  # ─────────────────────────────────────────────────────────────────────
+  SecretChannel:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations:
+        - *OrdererOrg
+      Capabilities: *OrdererCapabilities
+    Application:
+      <<: *ApplicationDefaults
+      Organizations:
+        - *Org1
+        - *Org2
+        - *Org3
+      Policies:
+        Readers:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin', 'Org1MSP.peer', 'Org1MSP.client', 'Org2MSP.admin', 'Org2MSP.peer', 'Org2MSP.client', 'Org3MSP.admin', 'Org3MSP.peer', 'Org3MSP.client')"
+        Writers:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin', 'Org1MSP.client', 'Org2MSP.admin', 'Org2MSP.client', 'Org3MSP.admin', 'Org3MSP.client')"
+        Admins:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin', 'Org2MSP.admin', 'Org3MSP.admin')"
+        LifecycleEndorsement:
+          Type: Signature
+          Rule: "OR('Org1MSP.peer', 'Org2MSP.peer', 'Org3MSP.peer')"
+        Endorsement:
+          Type: Signature
+          Rule: "OR('Org1MSP.peer', 'Org2MSP.peer', 'Org3MSP.peer')"
+      Capabilities: *ApplicationCapabilities
+
+  # ─────────────────────────────────────────────────────────────────────
+  # ch-topsecret — Cok Gizli (COKGIZLI=4)
+  # Same membership as SecretChannel for PoC (MSB out of scope).
+  # Writers: AND(Org1MSP.member, Org2MSP.member, Org3MSP.member).
+  # ─────────────────────────────────────────────────────────────────────
+  TopSecretChannel:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations:
+        - *OrdererOrg
+      Capabilities: *OrdererCapabilities
+    Application:
+      <<: *ApplicationDefaults
+      Organizations:
+        - *Org1
+        - *Org2
+        - *Org3
+      Policies:
+        Readers:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin', 'Org1MSP.peer', 'Org1MSP.client', 'Org2MSP.admin', 'Org2MSP.peer', 'Org2MSP.client', 'Org3MSP.admin', 'Org3MSP.peer', 'Org3MSP.client')"
+        Writers:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin', 'Org1MSP.client', 'Org2MSP.admin', 'Org2MSP.client', 'Org3MSP.admin', 'Org3MSP.client')"
+        Admins:
+          Type: Signature
+          Rule: "OR('Org1MSP.admin', 'Org2MSP.admin', 'Org3MSP.admin')"
+        LifecycleEndorsement:
+          Type: Signature
+          Rule: "OR('Org1MSP.peer', 'Org2MSP.peer', 'Org3MSP.peer')"
+        Endorsement:
+          Type: Signature
+          Rule: "OR('Org1MSP.peer', 'Org2MSP.peer', 'Org3MSP.peer')"
+      Capabilities: *ApplicationCapabilities
