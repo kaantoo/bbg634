@@ -33,6 +33,9 @@ network/channel-artifacts/
 *.log
 logs/
 
+# Claude Code
+.claude/
+
 # IDE ve OS
 .vscode/settings.json
 .DS_Store
